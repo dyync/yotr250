@@ -11,4 +11,4 @@ tqdm
 datasets
 torch
 gitpython
-pynvml
+nvidia-ml-py

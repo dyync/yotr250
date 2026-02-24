@@ -14,7 +14,7 @@ datasets
 accelerate
 safetensors
 gitpython
-pynvml
+nvidia-ml-py
 opencv-python
 opencv-contrib-python
 imageio

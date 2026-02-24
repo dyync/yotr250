@@ -24,7 +24,7 @@
             "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
         ],
         "image_models": [
-            "stabilityai/stable-diffusion-2"
+            "stabilityai/stable-diffusion-xl-base-1.0"
         ],
         "video_models": [
             "stabilityai/stable-video-diffusion-img2vid-xt"

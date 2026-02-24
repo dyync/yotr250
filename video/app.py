@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from datetime import datetime
 import os
 import uuid
-from diffusers import StableVideoDiffusionPipeline, DiffusionPipeline, StableDiffusionXLPipeline, EulerAncestralDiscreteScheduler
+from diffusers import StableVideoDiffusionPipeline, DiffusionPipeline, FluxPipeline, EulerAncestralDiscreteScheduler
 from PIL import Image
 import torch
 import torch.nn as nn
@@ -47,22 +47,22 @@ current_pipeline = None
 
 # image
 current_model = None
+
 # image
 def load_model():
     try:
         global current_model
-        
-        # Load the base model only (no LoRA adapters, avoids PEFT requirement)
-        current_model = StableDiffusionXLPipeline.from_pretrained(
-            "fluently/Fluently-XL-Final",
-            torch_dtype=torch.float16,
-            use_safetensors=True,
+
+        current_model = FluxPipeline.from_pretrained(
+            "black-forest-labs/FLUX.1-schnell",
+            torch_dtype=torch.bfloat16,
         ).to("cuda")
-    
+
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [START] [load_model] [success] Model loaded!')
     except Exception as e:
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [START] [load_model] [error] Failed to load model: {e}')
         raise
+
 # image
 def generate_image(
     prompt: str,
@@ -72,40 +72,33 @@ def generate_image(
     seed: int = 0,
     width: int = 1024,
     height: int = 1024,
-    guidance_scale: float = 3.0,
+    guidance_scale: float = 0.0,   # FLUX schnell is guidance-distilled; keep at 0.0
     randomize_seed: bool = False
 ):
-    """Generate image using the loaded model"""
+    """Generate image using the loaded FLUX.1-schnell model"""
     try:
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [generate_image] trying to generate image for prompt: {prompt}')
-        
+
         # Load model if not already loaded
         if current_model is None:
             load_model()
-        
-        # Randomize seed if requested
-        # seed = randomize_seed_fn(seed, randomize_seed)
-        
-        # Handle negative prompt
-        if not use_negative_prompt:
-            negative_prompt = ""
-        
+
+        generator = torch.Generator("cuda").manual_seed(
+            torch.randint(0, 2**32, (1,)).item() if randomize_seed else seed
+        )
+
         start_time = time.time()
-
-
-
 
         with torch.inference_mode():
             image = current_model(
-                    prompt=prompt,
-                    negative_prompt=negative_prompt,
-                    width=width,
-                    height=height,
-                    guidance_scale=guidance_scale,
-                    num_inference_steps=25,
-                    num_images_per_prompt=1,
-                    cross_attention_kwargs={"scale": 0.65},
-                    output_type="pil",
+                prompt=prompt,
+                width=width,
+                height=height,
+                guidance_scale=guidance_scale,
+                num_inference_steps=4,        # schnell is optimized for 1–4 steps
+                num_images_per_prompt=1,
+                generator=generator,
+                output_type="pil",
             ).images[0]
 
         image.save(output_path)
@@ -117,8 +110,6 @@ def generate_image(
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [generate_image] finished generating image! Saved to {output_path} in {processing_time:.2f}s')
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [generate_image] changing output_path {output_path}')
         output_path = f'/usr/src/app/video/{output_path}'
-        # output_path = f'/image/{output_path}'
-        # output_path = f'{output_path}'
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [generate_image] output_path changed! ->  {output_path}')
         return {
             "output_path": output_path,
